@@ -1,4 +1,7 @@
 package com.expensetracker.backend.dto;
 
-public class AuthResponse {
+public record AuthResponse( String token,
+                            Long userId,
+                            String name,
+                            String email) {
 }
