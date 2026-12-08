@@ -1,0 +1,77 @@
+<div class="forms-grid">
+  <!-- Add Money (CREDIT) -->
+  <mat-card class="form-card">
+    <h3>Add money to balance</h3>
+    <form [formGroup]="creditForm" (ngSubmit)="submitCredit()">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Amount (₹)</mat-label>
+        <input matInput type="number" step="0.01" formControlName="amount" />
+        @if (creditForm.controls.amount.hasError('required')) {
+          <mat-error>Amount is required</mat-error>
+        } @else if (creditForm.controls.amount.hasError('min')) {
+          <mat-error>Must be greater than 0</mat-error>
+        } @else if (creditForm.controls.amount.hasError('pattern')) {
+          <mat-error>Max 2 decimal places</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Date</mat-label>
+        <input matInput type="date" [max]="maxDate" formControlName="date" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Note (optional)</mat-label>
+        <input matInput formControlName="note" maxlength="200" placeholder="e.g. Salary" />
+      </mat-form-field>
+
+      <button mat-flat-button color="primary" class="full-width" [disabled]="savingCredit()">
+        {{ savingCredit() ? 'Saving...' : 'Add Money' }}
+      </button>
+    </form>
+  </mat-card>
+
+  <!-- Add Expense (DEBIT) -->
+  <mat-card class="form-card">
+    <h3>Add expense</h3>
+    <form [formGroup]="debitForm" (ngSubmit)="submitDebit()">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Amount (₹)</mat-label>
+        <input matInput type="number" step="0.01" formControlName="amount" />
+        @if (debitForm.controls.amount.hasError('required')) {
+          <mat-error>Amount is required</mat-error>
+        } @else if (debitForm.controls.amount.hasError('min')) {
+          <mat-error>Must be greater than 0</mat-error>
+        } @else if (debitForm.controls.amount.hasError('pattern')) {
+          <mat-error>Max 2 decimal places</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (cat of categories(); track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+        @if (debitForm.controls.categoryId.hasError('required')) {
+          <mat-error>Category is required</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Date</mat-label>
+        <input matInput type="date" [max]="maxDate" formControlName="date" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Note (optional)</mat-label>
+        <input matInput formControlName="note" maxlength="200" placeholder="e.g. Lunch" />
+      </mat-form-field>
+
+      <button mat-flat-button color="warn" class="full-width" [disabled]="savingDebit()">
+        {{ savingDebit() ? 'Saving...' : 'Add Expense' }}
+      </button>
+    </form>
+  </mat-card>
+</div>

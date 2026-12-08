@@ -1,0 +1,71 @@
+.balance-card {
+  padding: 24px !important;
+  margin-bottom: 20px;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+
+  &.negative {
+    background: var(--warning-bg) !important;
+    border-color: #fca5a5 !important;
+  }
+}
+
+.label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  display: block;
+}
+
+.amount {
+  margin: 6px 0 4px;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.negative-text, .debit-text { color: var(--debit-color); }
+.credit-text { color: var(--credit-color); }
+
+.negative-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: var(--debit-color);
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+}
+
+.monthly-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  min-width: 170px;
+
+  strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+  }
+}

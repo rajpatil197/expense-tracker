@@ -1,4 +1,3 @@
 package com.expensetracker.backend.dto;
 
-public class CategoryResponse {
-}
+public record CategoryResponse(Long id, String categoryname, String description) {}

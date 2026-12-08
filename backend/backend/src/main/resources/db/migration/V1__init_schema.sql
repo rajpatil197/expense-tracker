@@ -16,7 +16,7 @@ CREATE TABLE bank_accounts (
 
 CREATE TABLE categories (
     id BIGSERIAL PRIMARY KEY,
-    name VARCHAR(50) NOT NULL UNIQUE
+    categoryname VARCHAR(50) NOT NULL UNIQUE
 );
 
 CREATE TABLE transactions (

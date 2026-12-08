@@ -1,4 +1,5 @@
 package com.expensetracker.backend.dto;
 
-public class TransactionFilterType {
+public enum TransactionFilterType {
+    ALL, CREDIT, DEBIT
 }

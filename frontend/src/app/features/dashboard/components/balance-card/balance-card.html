@@ -1,0 +1,28 @@
+@if (summary(); as s) {
+  <mat-card class="balance-card" [class.negative]="s.remainingBalance < 0">
+    <div class="main-balance">
+      <span class="label">Remaining Balance — {{ s.accountName }}</span>
+      <h1 class="amount" [class.negative-text]="s.remainingBalance < 0">
+        {{ s.remainingBalance | inr }}
+      </h1>
+
+      @if (s.remainingBalance < 0) {
+        <div class="negative-warning">
+          <mat-icon>warning</mat-icon>
+          <span>Balance is below zero</span>
+        </div>
+      }
+    </div>
+
+    <div class="monthly-stats">
+      <div class="stat">
+        <span class="label">Credited ({{ s.month }})</span>
+        <strong class="credit-text">+ {{ s.creditedThisMonth | inr }}</strong>
+      </div>
+      <div class="stat">
+        <span class="label">Debited ({{ s.month }})</span>
+        <strong class="debit-text">- {{ s.debitedThisMonth | inr }}</strong>
+      </div>
+    </div>
+  </mat-card>
+}

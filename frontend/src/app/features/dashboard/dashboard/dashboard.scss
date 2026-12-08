@@ -1,0 +1,35 @@
+.top-bar {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  padding: 0 24px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+
+  span:first-child {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-size: 1.1rem;
+  }
+}
+
+.spacer { flex: 1; }
+
+.user-name {
+  margin-right: 12px;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 24px auto;
+  padding: 0 16px 40px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 56px 20px;
+  background: var(--bg-card);
+  border: 1px dashed var(--border-color);
+  border-radius: 14px;
+  color: var(--text-muted);
+}

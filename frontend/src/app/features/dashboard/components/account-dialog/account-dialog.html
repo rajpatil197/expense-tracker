@@ -1,0 +1,32 @@
+<h2 mat-dialog-title>{{ data.mode === 'create' ? 'Add Bank Account' : 'Rename Account' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" id="account-form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Account Name</mat-label>
+      <input matInput formControlName="name" placeholder="e.g. HDFC Savings" />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Account name is required</mat-error>
+      } @else if (form.controls.name.hasError('minlength') || form.controls.name.hasError('maxlength')) {
+        <mat-error>Must be between 2 and 40 characters</mat-error>
+      }
+    </mat-form-field>
+
+    @if (data.mode === 'create') {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Opening Balance (₹, optional)</mat-label>
+        <input matInput type="number" step="0.01" formControlName="openingBalance" />
+        @if (form.controls.openingBalance.hasError('min')) {
+          <mat-error>Cannot be negative</mat-error>
+        } @else if (form.controls.openingBalance.hasError('pattern')) {
+          <mat-error>Maximum 2 decimal places</mat-error>
+        }
+      </mat-form-field>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" type="submit" form="account-form">Save</button>
+</mat-dialog-actions>

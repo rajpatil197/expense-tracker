@@ -1,4 +1,6 @@
 package com.expensetracker.backend.entity;
 
-public class TransactionType {
+public enum TransactionType {
+    CREDIT,
+    DEBIT
 }
