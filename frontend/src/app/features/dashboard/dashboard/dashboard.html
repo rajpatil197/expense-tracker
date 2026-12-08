@@ -1,0 +1,31 @@
+<mat-toolbar color="primary" class="top-bar no-print">
+  <span>Expense Tracker</span>
+  <span class="spacer"></span>
+  <span class="user-name">{{ auth.currentUser()?.name }}</span>
+  <button mat-button (click)="auth.logout()">Logout</button>
+</mat-toolbar>
+
+<main class="container">
+  <app-account-tabs
+    class="no-print"
+    [accounts]="accounts()"
+    [selectedId]="selectedAccountId()"
+    (selectAccount)="onSelectAccount($event)"
+    (addAccount)="openAddAccount()"
+    (renameAccount)="openRenameAccount($event)"
+    (deleteAccount)="confirmDeleteAccount($event)" />
+
+  @if (selectedAccountId(); as accId) {
+    <app-balance-card class="no-print" [summary]="summary()" />
+
+    <app-transaction-forms
+      class="no-print"
+      [accountId]="accId"
+      [categories]="categories()"
+      (transactionSaved)="onTransactionSaved()" />
+  } @else {
+    <div class="empty-state">
+      <p>No bank accounts yet. Click <strong>Add account</strong> to get started.</p>
+    </div>
+  }
+</main>

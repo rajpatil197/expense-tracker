@@ -1,4 +1,4 @@
-INSERT INTO categories (name) VALUES
+INSERT INTO categories (categoryname) VALUES
     ('Food'),
     ('Rent'),
     ('Travel'),

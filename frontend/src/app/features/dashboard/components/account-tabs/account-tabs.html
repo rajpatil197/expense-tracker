@@ -1,0 +1,31 @@
+<div class="tabs-bar">
+  <div class="chips-scroll">
+    @for (acc of accounts(); track acc.id) {
+      <button
+        type="button"
+        class="account-chip"
+        [class.active]="acc.id === selectedId()"
+        (click)="selectAccount.emit(acc.id)">
+        <span>{{ acc.name }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="account-actions">
+    @if (selectedId()) {
+      @for (acc of accounts(); track acc.id) {
+        @if (acc.id === selectedId()) {
+          <button mat-icon-button title="Rename account" (click)="renameAccount.emit(acc)">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button color="warn" title="Delete account" (click)="deleteAccount.emit(acc)">
+            <mat-icon>delete</mat-icon>
+          </button>
+        }
+      }
+    }
+    <button mat-stroked-button color="primary" (click)="addAccount.emit()">
+      <mat-icon>add</mat-icon> Add account
+    </button>
+  </div>
+</div>

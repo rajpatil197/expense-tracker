@@ -33,11 +33,11 @@ public class AuthenticatedUser implements UserDetails {
 
     @Override
     public String getPassword() {
-        return email;
+        return passwordHash;
     }
 
     @Override
     public String getUsername() {
-        return passwordHash;
+        return email;
     }
 }
