@@ -2,7 +2,7 @@
   <!-- Add Money (CREDIT) -->
   <mat-card class="form-card">
     <h3>Add money to balance</h3>
-    <form [formGroup]="creditForm" (ngSubmit)="submitCredit()">
+     <form [formGroup]="creditForm" #creditDir="ngForm" (ngSubmit)="submitCredit(creditDir)">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Amount (₹)</mat-label>
         <input matInput type="number" step="0.01" formControlName="amount" />
@@ -32,9 +32,10 @@
   </mat-card>
 
   <!-- Add Expense (DEBIT) -->
+  
   <mat-card class="form-card">
     <h3>Add expense</h3>
-    <form [formGroup]="debitForm" (ngSubmit)="submitDebit()">
+    <form [formGroup]="debitForm" #debitDir="ngForm" (ngSubmit)="submitDebit(debitDir)">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Amount (₹)</mat-label>
         <input matInput type="number" step="0.01" formControlName="amount" />

@@ -6,13 +6,19 @@ import com.expensetracker.backend.exception.BadRequestException;
 import com.expensetracker.backend.exception.ResourceNotFoundException;
 import com.expensetracker.backend.repository.CategoryRepository;
 import com.expensetracker.backend.repository.TransactionRepository;
+import com.expensetracker.backend.repository.TransactionSpecs;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -27,14 +33,17 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final CategoryRepository categoryRepository;
     private final AccountService accountService;
+    private final EntityManager entityManager;
 
     public TransactionService(
             TransactionRepository transactionRepository,
             CategoryRepository categoryRepository,
-            AccountService accountService) {
+            AccountService accountService,
+            EntityManager entityManager) {
         this.transactionRepository = transactionRepository;
         this.categoryRepository = categoryRepository;
         this.accountService = accountService;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -44,7 +53,7 @@ public class TransactionService {
         LocalDate txnDate = req.date() != null ? req.date() : LocalDate.now();
         validateDateNotTooFarInFuture(txnDate);
 
-        Category category = resolveCategory(req.type(), req.categoryId());
+        Category category = resolveCategory(userId, req.type(), req.categoryId());
 
         Transaction txn = new Transaction();
         txn.setAccount(account);
@@ -59,11 +68,11 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponse updateTransaction(Long userId, Long transactionId, UpdateTransactionRequest req) {
-        Transaction txn = transactionRepository.findByIdAndAccountUserId(transactionId, userId)
+        Transaction txn = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(transactionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
 
         validateDateNotTooFarInFuture(req.date());
-        Category category = resolveCategory(txn.getType(), req.categoryId());
+        Category category = resolveCategory(userId, txn.getType(), req.categoryId());
 
         txn.setAmount(req.amount());
         txn.setCategory(category);
@@ -75,47 +84,45 @@ public class TransactionService {
 
     @Transactional
     public void deleteTransaction(Long userId, Long transactionId) {
-        Transaction txn = transactionRepository.findByIdAndAccountUserId(transactionId, userId)
+        Transaction txn = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(transactionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
-        transactionRepository.delete(txn);
+        txn.setDeletedAt(Instant.now());
+        transactionRepository.save(txn);
+    }
+
+    @Transactional
+    public TransactionResponse restoreTransaction(Long userId, Long transactionId) {
+        Transaction txn = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNotNull(transactionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Deleted transaction not found"));
+
+        if (txn.getDeletedAt().isBefore(Instant.now().minusSeconds(15))) {
+            throw new BadRequestException("Undo window has expired");
+        }
+
+        txn.setDeletedAt(null);
+        return toResponse(transactionRepository.save(txn));
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<TransactionResponse> listTransactions(
-            Long userId, Long accountId, String monthParam, TransactionFilterType filterType, int page, int size) {
+            Long userId, Long accountId, String monthParam, TransactionFilterType filterType,
+            Long categoryId, String q, int page, int size) {
         accountService.getOwnedAccount(userId, accountId);
 
-        int safePage = Math.max(0, page);
-        int safeSize = Math.min(Math.max(1, size), 100);
-        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Pageable pageable = PageRequest.of(
+                Math.max(0, page),
+                Math.min(Math.max(1, size), 100),
+                Sort.by(Sort.Order.desc("txnDate"), Sort.Order.desc("id"))
+        );
 
         YearMonth ym = parseOptionalMonth(monthParam);
-        Page<Transaction> result;
+        Page<Transaction> result = transactionRepository.findAll(
+                TransactionSpecs.filter(accountId, ym, filterType, categoryId, q),
+                pageable
+        );
 
-        if (ym == null) {
-            result = switch (filterType) {
-                case ALL -> transactionRepository.findByAccountIdOrderByTxnDateDescIdDesc(accountId, pageable);
-                case CREDIT -> transactionRepository.findByAccountIdAndTypeOrderByTxnDateDescIdDesc(
-                        accountId, TransactionType.CREDIT, pageable);
-                case DEBIT -> transactionRepository.findByAccountIdAndTypeOrderByTxnDateDescIdDesc(
-                        accountId, TransactionType.DEBIT, pageable);
-            };
-        } else {
-            LocalDate start = ym.atDay(1);
-            LocalDate end = ym.atEndOfMonth();
-            result = switch (filterType) {
-                case ALL -> transactionRepository.findByAccountIdAndTxnDateBetweenOrderByTxnDateDescIdDesc(
-                        accountId, start, end, pageable);
-                case CREDIT -> transactionRepository.findByAccountIdAndTypeAndTxnDateBetweenOrderByTxnDateDescIdDesc(
-                        accountId, TransactionType.CREDIT, start, end, pageable);
-                case DEBIT -> transactionRepository.findByAccountIdAndTypeAndTxnDateBetweenOrderByTxnDateDescIdDesc(
-                        accountId, TransactionType.DEBIT, start, end, pageable);
-            };
-        }
-
-        List<TransactionResponse> items = result.getContent().stream().map(this::toResponse).toList();
         return new PagedResponse<>(
-                items,
+                result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
@@ -126,36 +133,68 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public TotalsResponse getTotals(Long userId, Long accountId, String monthParam, TransactionFilterType filterType) {
+    public TotalsResponse getTotals(
+            Long userId, Long accountId, String monthParam, TransactionFilterType filterType,
+            Long categoryId, String q) {
         accountService.getOwnedAccount(userId, accountId);
-
         YearMonth ym = parseOptionalMonth(monthParam);
-        Object[] row = (ym == null
-                ? transactionRepository.aggregateAllMonths(accountId)
-                : transactionRepository.aggregateByDateRange(accountId, ym.atDay(1), ym.atEndOfMonth())
-        ).get(0);
+
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+        Root<Transaction> root = cq.from(Transaction.class);
+        Predicate where = TransactionSpecs.filter(accountId, ym, filterType, categoryId, q)
+                .toPredicate(root, cq, cb);
+
+        Expression<BigDecimal> creditSum = cb.sum(cb.<BigDecimal>selectCase()
+                .when(cb.equal(root.get("type"), TransactionType.CREDIT), root.get("amount"))
+                .otherwise(BigDecimal.ZERO));
+        Expression<BigDecimal> debitSum = cb.sum(cb.<BigDecimal>selectCase()
+                .when(cb.equal(root.get("type"), TransactionType.DEBIT), root.get("amount"))
+                .otherwise(BigDecimal.ZERO));
+        Expression<Long> creditCount = cb.sum(cb.<Long>selectCase()
+                .when(cb.equal(root.get("type"), TransactionType.CREDIT), 1L)
+                .otherwise(0L));
+        Expression<Long> debitCount = cb.sum(cb.<Long>selectCase()
+                .when(cb.equal(root.get("type"), TransactionType.DEBIT), 1L)
+                .otherwise(0L));
+
+        cq.multiselect(creditSum, debitSum, creditCount, debitCount).where(where);
+        Object[] row = entityManager.createQuery(cq).getSingleResult();
 
         BigDecimal credited = toBigDecimal(row[0]);
         BigDecimal debited = toBigDecimal(row[1]);
-        long creditCount = ((Number) row[2]).longValue();
-        long debitCount = ((Number) row[3]).longValue();
+        long cCount = row[2] != null ? ((Number) row[2]).longValue() : 0L;
+        long dCount = row[3] != null ? ((Number) row[3]).longValue() : 0L;
 
-        if (filterType == TransactionFilterType.CREDIT) {
-            debited = BigDecimal.ZERO;
-            debitCount = 0;
-        } else if (filterType == TransactionFilterType.DEBIT) {
-            credited = BigDecimal.ZERO;
-            creditCount = 0;
-        }
+        return new TotalsResponse(credited, debited, credited.subtract(debited), cCount, dCount, cCount + dCount);
+    }
 
-        return new TotalsResponse(
-                credited,
-                debited,
-                credited.subtract(debited),
-                creditCount,
-                debitCount,
-                creditCount + debitCount
+    @Transactional(readOnly = true)
+    public String exportCsv(
+            Long userId, Long accountId, String monthParam, TransactionFilterType filterType,
+            Long categoryId, String q) {
+        accountService.getOwnedAccount(userId, accountId);
+        YearMonth ym = parseOptionalMonth(monthParam);
+
+        List<Transaction> rows = transactionRepository.findAll(
+                TransactionSpecs.filter(accountId, ym, filterType, categoryId, q),
+                Sort.by(Sort.Order.desc("txnDate"), Sort.Order.desc("id"))
         );
+
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        sb.append("Date,Type,Category,Note,Amount (INR)\r\n");
+
+        for (Transaction t : rows) {
+            String cat = t.getCategory() != null ? t.getCategory().getCategoryname() : "";
+            String note = t.getNote() != null ? t.getNote() : "";
+            sb.append(csvCell(t.getTxnDate().toString())).append(',')
+                    .append(csvCell(t.getType().name())).append(',')
+                    .append(csvCell(safeExcelText(cat))).append(',')
+                    .append(csvCell(safeExcelText(note))).append(',')
+                    .append(t.getAmount().toPlainString())
+                    .append("\r\n");
+        }
+        return sb.toString();
     }
 
     @Transactional(readOnly = true)
@@ -208,16 +247,45 @@ public class TransactionService {
         return points;
     }
 
+    @Transactional(readOnly = true)
+    public CategoryChartResponse getCategoryChart(Long userId, Long accountId, String monthParam) {
+        accountService.getOwnedAccount(userId, accountId);
+        YearMonth ym = parseMonthOrCurrent(monthParam);
+
+        List<Object[]> rows = transactionRepository.sumDebitsByCategory(
+                accountId, ym.atDay(1), ym.atEndOfMonth());
+
+        BigDecimal totalSpent = rows.stream()
+                .map(r -> toBigDecimal(r[2]))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<CategorySliceResponse> slices = new ArrayList<>();
+        for (Object[] row : rows) {
+            Long catId = (Long) row[0];
+            String catName = (String) row[1];
+            BigDecimal amount = toBigDecimal(row[2]);
+
+            BigDecimal pct = totalSpent.compareTo(BigDecimal.ZERO) > 0
+                    ? amount.multiply(BigDecimal.valueOf(100))
+                    .divide(totalSpent, 1, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+
+            slices.add(new CategorySliceResponse(catId, catName, amount, pct));
+        }
+
+        return new CategoryChartResponse(accountId, ym.toString(), totalSpent, slices);
+    }
+
     // --- Helpers ---
 
-    private Category resolveCategory(TransactionType type, Long categoryId) {
+    private Category resolveCategory(Long userId, TransactionType type, Long categoryId) {
         if (type == TransactionType.CREDIT) {
-            return null; // §8: Category is ignored for a credit
+            return null;
         }
         if (categoryId == null) {
             throw new BadRequestException("Category is required for an expense");
         }
-        return categoryRepository.findById(categoryId)
+        return categoryRepository.findAvailableById(categoryId, userId)
                 .orElseThrow(() -> new BadRequestException("Invalid category"));
     }
 
@@ -250,6 +318,17 @@ public class TransactionService {
     private BigDecimal toBigDecimal(Object value) {
         if (value == null) return BigDecimal.ZERO;
         return value instanceof BigDecimal bd ? bd : new BigDecimal(value.toString());
+    }
+
+    private String safeExcelText(String val) {
+        if (!val.isEmpty() && "=+-@".indexOf(val.charAt(0)) >= 0) {
+            return "'" + val;
+        }
+        return val;
+    }
+
+    private String csvCell(String val) {
+        return "\"" + val.replace("\"", "\"\"") + "\"";
     }
 
     private TransactionResponse toResponse(Transaction t) {

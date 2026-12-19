@@ -4,11 +4,14 @@ import com.expensetracker.backend.dto.*;
 import com.expensetracker.backend.security.AuthenticatedUser;
 import com.expensetracker.backend.service.TransactionService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -35,9 +38,11 @@ public class TransactionController {
             @PathVariable Long id,
             @RequestParam(required = false) String month,
             @RequestParam(defaultValue = "ALL") TransactionFilterType type,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return transactionService.listTransactions(user.getId(), id, month, type, page, size);
+        return transactionService.listTransactions(user.getId(), id, month, type, categoryId, q, page, size);
     }
 
     @GetMapping("/accounts/{id}/transactions/totals")
@@ -45,8 +50,25 @@ public class TransactionController {
             @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable Long id,
             @RequestParam(required = false) String month,
-            @RequestParam(defaultValue = "ALL") TransactionFilterType type) {
-        return transactionService.getTotals(user.getId(), id, month, type);
+            @RequestParam(defaultValue = "ALL") TransactionFilterType type,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String q) {
+        return transactionService.getTotals(user.getId(), id, month, type, categoryId, q);
+    }
+
+    @GetMapping(value = "/accounts/{id}/transactions/export", produces = "text/csv; charset=UTF-8")
+    public ResponseEntity<byte[]> exportCsv(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @RequestParam(required = false) String month,
+            @RequestParam(defaultValue = "ALL") TransactionFilterType type,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String q) {
+        String csv = transactionService.exportCsv(user.getId(), id, month, type, categoryId, q);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"transactions.csv\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
     @PostMapping("/accounts/{id}/transactions")
@@ -74,6 +96,13 @@ public class TransactionController {
         transactionService.deleteTransaction(user.getId(), id);
     }
 
+    @PostMapping("/transactions/{id}/restore")
+    public TransactionResponse restoreTransaction(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id) {
+        return transactionService.restoreTransaction(user.getId(), id);
+    }
+
     @GetMapping("/accounts/{id}/chart")
     public List<MonthlyChartPoint> getChart(
             @AuthenticationPrincipal AuthenticatedUser user,
@@ -81,5 +110,13 @@ public class TransactionController {
             @RequestParam(required = false) String month,
             @RequestParam(defaultValue = "6") int months) {
         return transactionService.getChart(user.getId(), id, month, months);
+    }
+
+    @GetMapping("/accounts/{id}/chart/categories")
+    public CategoryChartResponse getCategoryChart(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @RequestParam(required = false) String month) {
+        return transactionService.getCategoryChart(user.getId(), id, month);
     }
 }

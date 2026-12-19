@@ -1,0 +1,153 @@
+<mat-card class="history-card">
+  <!-- Print-only heading (FR-27) -->
+  <div class="print-only print-header">
+    <h2>{{ accountName() }} — Transaction History</h2>
+    <p>
+      Period: {{ showAllMonths() ? 'All months' : selectedMonth() }} |
+      Filter: {{ filterType() === 'ALL' ? 'All' : (filterType() === 'CREDIT' ? 'Credited' : 'Debited') }} |
+      Printed: {{ todayStr }}
+    </p>
+  </div>
+
+  <!-- Controls bar (hidden when printing) -->
+  <div class="controls-bar no-print">
+    <h3>Transaction History</h3>
+
+    <div class="filters-row">
+      <div class="search-filter-row no-print">
+  <div class="search-box">
+    <mat-icon>search</mat-icon>
+    <input
+      #searchBox
+      type="text"
+      placeholder="Search note or category..."
+      [value]="searchQuery()"
+      (input)="onSearchInput(searchBox.value)" />
+    @if (searchBox.value) {
+      <button type="button" class="clear-btn" (click)="clearSearch(searchBox)">×</button>
+    }
+  </div>
+
+  <select
+    class="category-select"
+    [value]="selectedCategoryId() ?? ''"
+    (change)="categoryFilterChange.emit($any($event.target).value ? +$any($event.target).value : null)">
+    <option value="">All categories</option>
+    @for (cat of categories(); track cat.id) {
+      <option [value]="cat.id">{{ cat.name }}</option>
+    }
+  </select>
+</div>
+      <div class="month-group">
+        <input
+          type="month"
+          class="month-input"
+          [value]="selectedMonth()"
+          [disabled]="showAllMonths()"
+          (change)="onMonthInput($event)" />
+
+        <mat-checkbox
+          [checked]="showAllMonths()"
+          (change)="showAllMonthsChange.emit($event.checked)">
+          Show all months
+        </mat-checkbox>
+      </div>
+
+      <mat-button-toggle-group
+        [value]="filterType()"
+        (change)="filterChange.emit($event.value)">
+        <mat-button-toggle value="ALL">All</mat-button-toggle>
+        <mat-button-toggle value="CREDIT">Credited</mat-button-toggle>
+        <mat-button-toggle value="DEBIT">Debited</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  </div>
+
+  <!-- Table -->
+  @if (pageData(); as pg) {
+    @if (pg.content.length === 0) {
+      <div class="empty-history">
+        No transactions yet. Add money or an expense.
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table class="txn-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type / Category</th>
+              <th>Note</th>
+              <th class="right">Amount</th>
+              <th class="right no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (txn of pg.content; track txn.id) {
+              <tr>
+                <td class="nowrap">{{ txn.date }}</td>
+                <td>
+                  <span class="badge" [class.credit]="txn.type === 'CREDIT'" [class.debit]="txn.type === 'DEBIT'">
+                    {{ txn.type === 'CREDIT' ? 'Credited' : txn.categoryName }}
+                  </span>
+                </td>
+                <td class="note-cell">{{ txn.note || '—' }}</td>
+                <td class="right tabular-nums nowrap" [class.credit-text]="txn.type === 'CREDIT'" [class.debit-text]="txn.type === 'DEBIT'">
+                  {{ txn.type === 'CREDIT' ? '+' : '-' }} {{ txn.amount | inr }}
+                </td>
+                <td class="right no-print actions-cell">
+                  <button mat-icon-button title="Edit" (click)="editTransaction.emit(txn)">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button mat-icon-button color="warn" title="Delete" (click)="deleteTransaction.emit(txn)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination (FR-17) -->
+      <div class="pagination-bar no-print">
+        <span class="page-info">
+          Page {{ pg.page + 1 }} of {{ pg.totalPages || 1 }} ({{ pg.totalElements }} total)
+        </span>
+        <div class="page-btns">
+          <button mat-stroked-button [disabled]="pg.first" (click)="pageChange.emit(pg.page - 1)">
+            Previous
+          </button>
+          <button mat-stroked-button [disabled]="pg.last" (click)="pageChange.emit(pg.page + 1)">
+            Next
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Totals Row (FR-19) -->
+  @if (totals(); as tot) {
+    <div class="totals-bar">
+      @if (filterType() === 'ALL') {
+        <div><span>Total Credited:</span> <strong class="credit-text">{{ tot.totalCredited | inr }}</strong></div>
+        <div><span>Total Debited:</span> <strong class="debit-text">{{ tot.totalDebited | inr }}</strong></div>
+        <div><span>Difference:</span>
+          <strong class="tabular-nums" [class.credit-text]="tot.difference > 0"[class.debit-text]="tot.difference < 0">
+         {{ tot.difference | inr }}</strong></div>
+      } @else if (filterType() === 'CREDIT') {
+        <div><span>Total Credited:</span> <strong class="credit-text">{{ tot.totalCredited | inr }}</strong></div>
+        <div><span>Credits Count:</span> <strong>{{ tot.creditCount }}</strong></div>
+      } @else {
+        <div><span>Total Debited:</span> <strong class="debit-text">{{ tot.totalDebited | inr }}</strong></div>
+        <div><span>Debits Count:</span> <strong>{{ tot.debitCount }}</strong></div>
+      }
+    </div>
+  }
+
+  <div class="print-btn-row no-print">
+    <button mat-stroked-button (click)="printHistory.emit()">
+      <mat-icon>print</mat-icon> Print / Save as PDF
+    </button>
+  </div>
+  
+</mat-card>

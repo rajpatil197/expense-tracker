@@ -1,0 +1,49 @@
+<h2 mat-dialog-title>Edit {{ isDebit ? 'Expense' : 'Credit' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" id="edit-txn-form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Amount (₹)</mat-label>
+      <input matInput type="number" step="0.01" formControlName="amount" />
+      @if (form.controls.amount.hasError('required')) {
+        <mat-error>Amount is required</mat-error>
+      } @else if (form.controls.amount.hasError('min')) {
+        <mat-error>Must be greater than 0</mat-error>
+      } @else if (form.controls.amount.hasError('pattern')) {
+        <mat-error>Max 2 decimal places</mat-error>
+      }
+    </mat-form-field>
+
+    @if (isDebit) {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (cat of data.categories; track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.categoryId.hasError('required')) {
+          <mat-error>Category is required</mat-error>
+        }
+      </mat-form-field>
+    }
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Date</mat-label>
+      <input matInput type="date" [max]="maxDate" formControlName="date" />
+      @if (form.controls.date.hasError('required')) {
+        <mat-error>Date is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Note (optional)</mat-label>
+      <input matInput formControlName="note" maxlength="200" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" type="submit" form="edit-txn-form">Save</button>
+</mat-dialog-actions>
