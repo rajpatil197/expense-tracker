@@ -1,8 +1,18 @@
-<mat-toolbar color="primary" class="top-bar no-print">
-  <span>Expense Tracker</span>
-  <span class="spacer"></span>
-  <span class="user-name">{{ auth.currentUser()?.name }}</span>
-  <button mat-button (click)="auth.logout()">Logout</button>
+<mat-toolbar class="top-bar no-print">
+  <div class="toolbar-inner">
+    <span class="app-title">Expense Tracker</span>
+    <span class="spacer"></span>
+    <span class="user-name">{{ auth.currentUser()?.name }}</span>
+    <button mat-icon-button class="toolbar-icon-btn" title="Toggle dark mode" (click)="toggleDarkMode()">
+      <mat-icon>{{ darkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+    <button mat-stroked-button class="logout-btn" (click)="openCategoryDialog()">
+     <mat-icon>category</mat-icon> Categories
+    </button>
+    <button mat-stroked-button class="logout-btn" (click)="auth.logout()">
+      <mat-icon>logout</mat-icon> Logout
+    </button>
+  </div>
 </mat-toolbar>
 
 <main class="container">
@@ -23,6 +33,40 @@
       [accountId]="accId"
       [categories]="categories()"
       (transactionSaved)="onTransactionSaved()" />
+
+    <div class="charts-grid no-print">
+      <app-expense-chart [points]="chartPoints()" />
+      <app-category-donut [data]="categoryChart()" />
+    </div>
+
+    <app-budget-panel
+      class="no-print"
+      [budgets]="budgets()"
+      [month]="selectedMonth()"
+      (addBudget)="openBudgetDialog()"
+      (editBudget)="openBudgetDialog($event)"
+      (deleteBudget)="onDeleteBudget($event)" />
+
+    <app-transaction-list
+  [accountName]="summary()?.accountName || ''"
+  [categories]="categories()"
+  [selectedCategoryId]="selectedCategoryId()"
+  [searchQuery]="searchQuery()"
+  [selectedMonth]="selectedMonth()"
+  [showAllMonths]="showAllMonths()"
+  [filterType]="filterType()"
+  [pageData]="pageData()"
+  [totals]="totals()"
+  (monthChange)="onMonthChange($event)"
+  (showAllMonthsChange)="onShowAllMonthsChange($event)"
+  (filterChange)="onFilterChange($event)"
+  (categoryFilterChange)="onCategoryFilterChange($event)"
+  (searchChange)="onSearchChange($event)"
+  (pageChange)="onPageChange($event)"
+  (editTransaction)="onEditTransaction($event)"
+  (deleteTransaction)="onDeleteTransaction($event)"
+  (exportCsv)="onExportCsv()"
+  (printHistory)="onPrintHistory()" />
   } @else {
     <div class="empty-state">
       <p>No bank accounts yet. Click <strong>Add account</strong> to get started.</p>

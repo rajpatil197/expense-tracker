@@ -1,0 +1,38 @@
+<h2 mat-dialog-title>Manage Categories</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" #catDir="ngForm" (ngSubmit)="addCategory(catDir)" class="add-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>New Category Name</mat-label>
+      <input matInput formControlName="name" placeholder="e.g. Subscriptions" />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Category name is required</mat-error>
+      } @else if (form.controls.name.hasError('minlength') || form.controls.name.hasError('maxlength')) {
+        <mat-error>2 to 50 characters required</mat-error>
+      }
+    </mat-form-field>
+
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+      {{ saving() ? 'Adding...' : 'Add Category' }}
+    </button>
+  </form>
+
+  <div class="cat-list">
+    @for (cat of categories(); track cat.id) {
+      <div class="cat-row">
+        <span>{{ cat.name }}</span>
+        @if (cat.custom) {
+          <button mat-icon-button color="warn" title="Delete custom category" (click)="deleteCategory(cat)">
+            <mat-icon>delete</mat-icon>
+          </button>
+        } @else {
+          <span class="builtin-tag">Default</span>
+        }
+      </div>
+    }
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="close()">Done</button>
+</mat-dialog-actions>

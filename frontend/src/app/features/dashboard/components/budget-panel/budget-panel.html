@@ -1,0 +1,58 @@
+<mat-card class="budget-card">
+  <div class="budget-header">
+    <div>
+      <h3>Monthly Budgets ({{ month() }})</h3>
+      <p class="subtitle">Track category limits against this month's expenses</p>
+    </div>
+    <button mat-stroked-button color="primary" (click)="addBudget.emit()">
+      <mat-icon>add</mat-icon> Set Budget
+    </button>
+  </div>
+
+  @if (budgets().length === 0) {
+    <div class="empty-budgets">
+      No budgets set for {{ month() }}. Click <strong>Set Budget</strong> to add a limit.
+    </div>
+  } @else {
+    <div class="budget-list">
+      @for (b of budgets(); track b.id) {
+        <div class="budget-item">
+          <div class="budget-top">
+            <div class="budget-title">
+              <strong>{{ b.categoryName }}</strong>
+              <span
+                class="status-pill"
+                [class.green]="b.status === 'ON_TRACK'"
+                [class.orange]="b.status === 'WARNING'"
+                [class.red]="b.status === 'EXCEEDED'">
+                {{ statusLabel(b.status) }} ({{ b.percentage }}%)
+              </span>
+            </div>
+
+            <div class="budget-right">
+              <span class="tabular-nums amounts">
+                {{ b.spentAmount | inr }} / {{ b.budgetAmount | inr }}
+              </span>
+              <button mat-icon-button title="Edit budget" (click)="editBudget.emit(b)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button color="warn" title="Delete budget" (click)="deleteBudget.emit(b)">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div
+              class="progress-fill"
+              [class.green]="b.status === 'ON_TRACK'"
+              [class.orange]="b.status === 'WARNING'"
+              [class.red]="b.status === 'EXCEEDED'"
+              [style.width.%]="barWidth(b.percentage)">
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</mat-card>

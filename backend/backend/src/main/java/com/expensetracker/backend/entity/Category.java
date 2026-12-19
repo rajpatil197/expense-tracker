@@ -16,6 +16,11 @@ public class Category {
     @Column(length = 200)
     private String description;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id" , nullable = true)
+    private User user;
+
+
     public Long getId() {
         return id;
     }
@@ -39,4 +44,12 @@ public class Category {
     public void setDescription(String description) {
         this.description = description;
     }
+
+    public User getUser() {
+        return user;
+    }
+    public void setUser(User user) {
+        this.user = user;
+    }
+
 }

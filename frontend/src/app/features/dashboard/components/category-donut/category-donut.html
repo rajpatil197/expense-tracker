@@ -1,0 +1,23 @@
+<mat-card class="donut-card">
+  <div class="donut-header">
+    <h3>Spending by Category ({{ data()?.month }})</h3>
+    @if (data(); as d) {
+      <span class="total-chip tabular-nums">Total: {{ d.totalSpent | inr }}</span>
+    }
+  </div>
+
+  @if (data()?.categories?.length) {
+    <div class="donut-container">
+      <canvas
+        baseChart
+        type="doughnut"
+        [data]="chartData()"
+        [options]="chartOptions">
+      </canvas>
+    </div>
+  } @else {
+    <div class="empty-donut">
+      No expenses recorded for this month.
+    </div>
+  }
+</mat-card>

@@ -1,5 +1,6 @@
 export type TransactionType = 'CREDIT' | 'DEBIT';
 export type TransactionFilterType = 'ALL' | 'CREDIT' | 'DEBIT';
+export type BudgetStatus = 'ON_TRACK' | 'WARNING' | 'EXCEEDED';
 
 export interface Account {
   id: number;
@@ -78,4 +79,44 @@ export interface MonthlyChartPoint {
   label: string;
   credited: number;
   debited: number;
+}
+
+export interface CategorySlice {
+  categoryId: number;
+  categoryName: string;
+  amount: number;
+  percentage: number;
+}
+
+export interface CategoryChartResponse {
+  accountId: number;
+  month: string;
+  totalSpent: number;
+  categories: CategorySlice[];
+}
+
+export interface Budget {
+  id: number;
+  accountId: number;
+  categoryId: number;
+  categoryName: string;
+  month: string;
+  budgetAmount: number;
+  spentAmount: number;
+  remainingAmount: number;
+  percentage: number;
+  status: BudgetStatus;
+}
+
+export interface BudgetRequest {
+  categoryId: number;
+  month: string;
+  amount: number;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  description?: string | null;
+  custom: boolean;
 }
