@@ -1,0 +1,61 @@
+<mat-card class="recurring-card">
+  <div class="recurring-header">
+    <div>
+      <h3>Recurring Transactions</h3>
+      <p class="subtitle">Automatic salary, rent, or subscriptions</p>
+    </div>
+    <button mat-flat-button type="button" class="primary-action-btn" (click)="addRule.emit()">
+      <mat-icon>repeat</mat-icon> Add Recurring
+    </button>
+  </div>
+
+  @if (rules().length === 0) {
+    <div class="empty-state-box">
+      <mat-icon class="empty-icon">repeat</mat-icon>
+      <p class="empty-title">No recurring rules yet</p>
+      <p class="empty-desc">Add rent, salary or EMI once and it repeats.</p>
+    </div>
+  } @else {
+    <div class="rules-list">
+      @for (r of rules(); track r.id) {
+        <div class="rule-row" [class.paused]="!r.active">
+          <div class="rule-info">
+            <div class="rule-title">
+              <strong>{{ r.note || (r.categoryName || 'Recurring Credit') }}</strong>
+              <span class="freq-badge">{{ r.frequency }}</span>
+              <span class="acct-badge">{{ r.accountName }}</span>
+              @if (!r.active) {
+                <span class="paused-badge">Paused</span>
+              }
+            </div>
+            <span class="next-run">Next run: {{ r.nextRunDate | formatDate }}</span>
+          </div>
+
+          <div class="rule-actions">
+            <span class="tabular-nums amount-text" [class.credit-text]="r.type === 'CREDIT'" [class.debit-text]="r.type === 'DEBIT'">
+              {{ r.type === 'CREDIT' ? '+' : '−' }} {{ r.amount | inr }}
+            </span>
+            <button
+              mat-icon-button
+              type="button"
+              class="subtle-icon-btn"
+              [matTooltip]="r.active ? 'Pause rule' : 'Resume rule'"
+              [attr.aria-label]="(r.active ? 'Pause ' : 'Resume ') + (r.note || r.categoryName || 'recurring rule')"
+              (click)="toggleRule.emit(r)">
+              <mat-icon>{{ r.active ? 'pause_circle_outline' : 'play_circle_outline' }}</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              class="subtle-icon-btn danger"
+              matTooltip="Delete rule"
+              [attr.aria-label]="'Delete ' + (r.note || r.categoryName || 'recurring rule')"
+              (click)="deleteRule.emit(r)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</mat-card>

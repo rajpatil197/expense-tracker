@@ -10,6 +10,8 @@ import {
   TotalsResponse,
   Transaction,
   TransactionFilterType,
+  TransferResponse,
+  TransferRequest,
   UpdateTransactionRequest
 } from '../models/finance.models';
 
@@ -78,6 +80,9 @@ deleteCategory(categoryId: number) {
 
 restoreTransaction(transactionId: number) {
   return this.http.post<Transaction>(`${this.apiUrl}/transactions/${transactionId}/restore`, {});
+}
+createTransfer(payload: TransferRequest) {
+  return this.http.post<TransferResponse>(`${this.apiUrl}/transfers`, payload);
 }
 
 exportCsv(

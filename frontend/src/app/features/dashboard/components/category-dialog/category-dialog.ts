@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Category } from '../../../../core/models/finance.models';
 import { TransactionService } from '../../../../core/services/transaction';
@@ -18,7 +19,8 @@ import { TransactionService } from '../../../../core/services/transaction';
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule
+    MatIconModule,
+    MatTooltipModule
   ],
   templateUrl: './category-dialog.html',
   styleUrl: './category-dialog.scss'

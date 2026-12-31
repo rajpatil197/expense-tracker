@@ -23,23 +23,6 @@ export interface AccountSummary {
   debitedThisMonth: number;
 }
 
-export interface Category {
-  id: number;
-  name: string;
-}
-
-export interface Transaction {
-  id: number;
-  accountId: number;
-  type: TransactionType;
-  amount: number;
-  categoryId: number | null;
-  categoryName: string | null;
-  note: string | null;
-  date: string;
-  createdAt: string;
-}
-
 export interface CreateTransactionRequest {
   type: TransactionType;
   amount: number;
@@ -119,4 +102,64 @@ export interface Category {
   name: string;
   description?: string | null;
   custom: boolean;
+}
+
+export interface Transaction {
+  id: number;
+  accountId: number;
+  type: TransactionType;
+  amount: number;
+  categoryId: number | null;
+  categoryName: string | null;
+  note: string | null;
+  date: string;
+  createdAt: string;
+  transfer: boolean;
+}
+
+export interface TransferRequest {
+  fromAccountId: number;
+  toAccountId: number;
+  amount: number;
+  note?: string | null;
+  date: string;
+}
+
+export interface TransferResponse {
+  transferGroupId: string;
+  fromAccountId: number;
+  fromAccountName: string;
+  toAccountId: number;
+  toAccountName: string;
+  amount: number;
+  date: string;
+  note: string | null;
+}
+
+export type RecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+
+export interface RecurringTransaction {
+  id: number;
+  accountId: number;
+  accountName: string;
+  type: TransactionType;
+  amount: number;
+  categoryId: number | null;
+  categoryName: string | null;
+  note: string | null;
+  frequency: RecurrenceFrequency;
+  nextRunDate: string;
+  endDate: string | null;
+  active: boolean;
+}
+
+export interface RecurringRequest {
+  accountId: number;
+  type: TransactionType;
+  amount: number;
+  categoryId?: number | null;
+  note?: string | null;
+  frequency: RecurrenceFrequency;
+  nextRunDate: string;
+  endDate?: string | null;
 }

@@ -40,6 +40,12 @@ public class Transaction {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "is_transfer", nullable = false)
+    private boolean transfer = false;
+
+    @Column(name = "transfer_group_id")
+    private java.util.UUID transferGroupId;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = Instant.now();
@@ -117,6 +123,18 @@ public class Transaction {
     }
     public void setDeletedAt(Instant deletedAt) {
         this.deletedAt = deletedAt;
+    }
+    public boolean isTransfer() {
+        return transfer;
+    }
+    public void setTransfer(boolean transfer) {
+        this.transfer = transfer;
+    }
+    public java.util.UUID getTransferGroupId() {
+        return transferGroupId;
+    }
+    public void setTransferGroupId(java.util.UUID transferGroupId) {
+        this.transferGroupId = transferGroupId;
     }
 
 }

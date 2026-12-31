@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface TransactionRepository
         extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
@@ -22,6 +23,10 @@ public interface TransactionRepository
     Optional<Transaction> findByIdAndAccountUserIdAndDeletedAtIsNull(Long id, Long userId);
 
     Optional<Transaction> findByIdAndAccountUserIdAndDeletedAtIsNotNull(Long id, Long userId);
+
+    List<Transaction> findByTransferGroupIdAndDeletedAtIsNull(UUID transferGroupId);
+
+    List<Transaction> findByTransferGroupIdAndDeletedAtIsNotNull(UUID transferGroupId);
 
     boolean existsByCategoryId(Long categoryId);
 
@@ -66,6 +71,7 @@ public interface TransactionRepository
         WHERE t.account.id = :accountId
           AND t.txnDate BETWEEN :startDate AND :endDate
           AND t.deletedAt IS NULL
+          AND t.transfer = false
     """)
     List<Object[]> aggregateByDateRange(
             @Param("accountId") Long accountId,
@@ -80,6 +86,7 @@ public interface TransactionRepository
           AND t.txnDate BETWEEN :startDate AND :endDate
           AND t.category IS NOT NULL
           AND t.deletedAt IS NULL
+          AND t.transfer = false
         GROUP BY t.category.id, t.category.categoryname
         ORDER BY SUM(t.amount) DESC
     """)
@@ -96,6 +103,7 @@ public interface TransactionRepository
         WHERE account_id = :accountId
           AND txn_date BETWEEN :startDate AND :endDate
           AND deleted_at IS NULL
+          AND is_transfer = FALSE
         GROUP BY TO_CHAR(txn_date, 'YYYY-MM')
         ORDER BY ym ASC
     """, nativeQuery = true)

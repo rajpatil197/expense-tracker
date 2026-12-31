@@ -6,6 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { Budget, Category } from '../../../../core/models/finance.models';
+import { FormatMonthPipe } from '../../../../shared/pipes/format-date-pipe';
 
 export interface BudgetDialogData {
   month: string;
@@ -22,7 +23,8 @@ export interface BudgetDialogData {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatButtonModule
+    MatButtonModule,
+    FormatMonthPipe
   ],
   templateUrl: './budget-dialog.html',
   styleUrl: './budget-dialog.scss'

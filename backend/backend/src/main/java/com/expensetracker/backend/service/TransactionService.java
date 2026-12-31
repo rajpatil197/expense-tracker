@@ -67,9 +67,53 @@ public class TransactionService {
     }
 
     @Transactional
+    public TransferResponse createTransfer(Long userId, TransferRequest req) {
+        if (req.fromAccountId().equals(req.toAccountId())) {
+            throw new BadRequestException("Source and destination accounts must be different");
+        }
+
+        BankAccount from = accountService.getOwnedAccount(userId, req.fromAccountId());
+        BankAccount to = accountService.getOwnedAccount(userId, req.toAccountId());
+
+        LocalDate txnDate = req.date() != null ? req.date() : LocalDate.now();
+        validateDateNotTooFarInFuture(txnDate);
+
+        UUID groupId = UUID.randomUUID();
+        String customNote = cleanNote(req.note());
+
+        Transaction outTxn = new Transaction();
+        outTxn.setAccount(from);
+        outTxn.setType(TransactionType.DEBIT);
+        outTxn.setAmount(req.amount());
+        outTxn.setTransfer(true);
+        outTxn.setTransferGroupId(groupId);
+        outTxn.setTxnDate(txnDate);
+        outTxn.setNote(customNote != null ? customNote : "Transfer to " + to.getName());
+
+        Transaction inTxn = new Transaction();
+        inTxn.setAccount(to);
+        inTxn.setType(TransactionType.CREDIT);
+        inTxn.setAmount(req.amount());
+        inTxn.setTransfer(true);
+        inTxn.setTransferGroupId(groupId);
+        inTxn.setTxnDate(txnDate);
+        inTxn.setNote(customNote != null ? customNote : "Transfer from " + from.getName());
+
+        transactionRepository.save(outTxn);
+        transactionRepository.save(inTxn);
+
+        return new TransferResponse(
+                groupId, from.getId(), from.getName(), to.getId(), to.getName(), req.amount(), txnDate, customNote);
+    }
+
+    @Transactional
     public TransactionResponse updateTransaction(Long userId, Long transactionId, UpdateTransactionRequest req) {
         Transaction txn = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(transactionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
+
+        if (txn.isTransfer()) {
+            throw new BadRequestException("Transfers cannot be edited directly; delete and recreate the transfer");
+        }
 
         validateDateNotTooFarInFuture(req.date());
         Category category = resolveCategory(userId, txn.getType(), req.categoryId());
@@ -86,8 +130,16 @@ public class TransactionService {
     public void deleteTransaction(Long userId, Long transactionId) {
         Transaction txn = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(transactionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
-        txn.setDeletedAt(Instant.now());
-        transactionRepository.save(txn);
+
+        Instant now = Instant.now();
+        if (txn.getTransferGroupId() != null) {
+            List<Transaction> legs = transactionRepository.findByTransferGroupIdAndDeletedAtIsNull(txn.getTransferGroupId());
+            legs.forEach(leg -> leg.setDeletedAt(now));
+            transactionRepository.saveAll(legs);
+        } else {
+            txn.setDeletedAt(now);
+            transactionRepository.save(txn);
+        }
     }
 
     @Transactional
@@ -97,6 +149,13 @@ public class TransactionService {
 
         if (txn.getDeletedAt().isBefore(Instant.now().minusSeconds(15))) {
             throw new BadRequestException("Undo window has expired");
+        }
+
+        if (txn.getTransferGroupId() != null) {
+            List<Transaction> legs = transactionRepository.findByTransferGroupIdAndDeletedAtIsNotNull(txn.getTransferGroupId());
+            legs.forEach(leg -> leg.setDeletedAt(null));
+            transactionRepository.saveAll(legs);
+            return toResponse(txn);
         }
 
         txn.setDeletedAt(null);
@@ -142,8 +201,9 @@ public class TransactionService {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
         Root<Transaction> root = cq.from(Transaction.class);
-        Predicate where = TransactionSpecs.filter(accountId, ym, filterType, categoryId, q)
+        Predicate filterPredicate = TransactionSpecs.filter(accountId, ym, filterType, categoryId, q)
                 .toPredicate(root, cq, cb);
+        Predicate where = cb.and(filterPredicate, cb.isFalse(root.get("transfer")));
 
         Expression<BigDecimal> creditSum = cb.sum(cb.<BigDecimal>selectCase()
                 .when(cb.equal(root.get("type"), TransactionType.CREDIT), root.get("amount"))
@@ -276,6 +336,7 @@ public class TransactionService {
         return new CategoryChartResponse(accountId, ym.toString(), totalSpent, slices);
     }
 
+
     // --- Helpers ---
 
     private Category resolveCategory(Long userId, TransactionType type, Long categoryId) {
@@ -341,7 +402,8 @@ public class TransactionService {
                 t.getCategory() != null ? t.getCategory().getCategoryname() : null,
                 t.getNote(),
                 t.getTxnDate(),
-                t.getCreatedAt()
+                t.getCreatedAt(),
+                t.isTransfer()
         );
     }
 }

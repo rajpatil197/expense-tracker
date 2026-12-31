@@ -1,15 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { forkJoin, map } from 'rxjs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDialog } from '@angular/material/dialog';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { AuthService } from '../../../core/services/auth';
 import { AccountService } from '../../../core/services/account';
 import { TransactionService } from '../../../core/services/transaction';
 import { BudgetService } from '../../../core/services/budget';
+import { RecurringService } from '../../../core/services/recurring';
 import {
   Account,
   AccountSummary,
@@ -18,6 +23,7 @@ import {
   CategoryChartResponse,
   MonthlyChartPoint,
   PagedResponse,
+  RecurringTransaction,
   TotalsResponse,
   Transaction,
   TransactionFilterType
@@ -35,6 +41,10 @@ import { EditTransactionDialogComponent } from '../components/edit-transaction-d
 import { BudgetDialogComponent } from '../components/budget-dialog/budget-dialog';
 import { CategoryDialogComponent } from '../components/category-dialog/category-dialog';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { RecurringPanelComponent } from '../components/recurring-panel/recurring-panel';
+import { TransferDialogComponent } from '../components/transfer-dialog/transfer-dialog';
+import { RecurringDialogComponent } from '../components/recurring-dialog/recurring-dialog';
+import { formatYearMonth } from '../../../shared/pipes/format-date-pipe';
 
 @Component({
   selector: 'app-dashboard',
@@ -43,12 +53,15 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
     AccountTabsComponent,
     BalanceCardComponent,
     TransactionFormsComponent,
     ExpenseChart,
     CategoryDonutComponent,
     BudgetPanelComponent,
+    RecurringPanelComponent,
     TransactionList
   ],
   templateUrl: './dashboard.html',
@@ -56,11 +69,18 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 })
 export class DashboardComponent implements OnInit {
   auth = inject(AuthService);
+  private breakpointObserver = inject(BreakpointObserver);
   private accountService = inject(AccountService);
   private txnService = inject(TransactionService);
   private budgetService = inject(BudgetService);
+  private recurringService = inject(RecurringService);
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
+
+  isPhone = toSignal(
+    this.breakpointObserver.observe('(max-width: 599.98px)').pipe(map((r) => r.matches)),
+    { initialValue: typeof window !== 'undefined' ? window.innerWidth < 600 : false }
+  );
 
   accounts = signal<Account[]>([]);
   categories = signal<Category[]>([]);
@@ -79,13 +99,53 @@ export class DashboardComponent implements OnInit {
   budgets = signal<Budget[]>([]);
   pageData = signal<PagedResponse<Transaction> | null>(null);
   totals = signal<TotalsResponse | null>(null);
+  recurringRules = signal<RecurringTransaction[]>([]);
+
+  activeTab = signal<'overview' | 'transactions' | 'budgets' | 'recurring'>('overview');
+  readonly dashboardTabs: ReadonlyArray<{
+    id: 'overview' | 'transactions' | 'budgets' | 'recurring';
+    label: string;
+    mobileLabel: string;
+    icon: string;
+  }> = [
+    { id: 'overview', label: 'Overview', mobileLabel: 'Overview', icon: 'dashboard' },
+    { id: 'transactions', label: 'Transactions', mobileLabel: 'History', icon: 'receipt_long' },
+    { id: 'budgets', label: 'Budgets', mobileLabel: 'Budgets', icon: 'savings' },
+    { id: 'recurring', label: 'Recurring', mobileLabel: 'Recurring', icon: 'repeat' }
+  ];
 
   darkMode = signal(localStorage.getItem('theme') === 'dark');
+
+  setActiveTab(tab: 'overview' | 'transactions' | 'budgets' | 'recurring'): void {
+    this.activeTab.set(tab);
+  }
+
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const count = this.dashboardTabs.length;
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % count;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + count) % count;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = count - 1;
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      this.activeTab.set(this.dashboardTabs[nextIndex].id);
+      const tabButtons = (event.currentTarget as HTMLElement)?.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      tabButtons?.[nextIndex]?.focus();
+    }
+  }
 
   ngOnInit(): void {
     this.applyTheme();
     this.txnService.listCategories().subscribe((cats) => this.categories.set(cats));
-    this.loadAccounts();
+    this.recurringService.list().subscribe({
+      next: (rules) => {
+        this.recurringRules.set(rules);
+        this.loadAccounts();
+      },
+      error: () => this.loadAccounts()
+    });
   }
 
   toggleDarkMode(): void {
@@ -96,6 +156,25 @@ export class DashboardComponent implements OnInit {
 
   private applyTheme(): void {
     document.documentElement.setAttribute('data-theme', this.darkMode() ? 'dark' : 'light');
+  }
+
+  private responsiveDialogConfig<D>(data: D): MatDialogConfig<D> {
+    if (this.isPhone()) {
+      return {
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100dvh',
+        maxHeight: '100dvh',
+        panelClass: 'responsive-dialog-panel',
+        data
+      };
+    }
+    return {
+      width: '92vw',
+      maxWidth: '480px',
+      panelClass: 'responsive-dialog-panel',
+      data
+    };
   }
 
   loadAccounts(preferAccountId?: number): void {
@@ -215,10 +294,10 @@ export class DashboardComponent implements OnInit {
   }
 
   onEditTransaction(txn: Transaction): void {
-    const ref = this.dialog.open(EditTransactionDialogComponent, {
-      width: '420px',
-      data: { transaction: txn, categories: this.categories() }
-    });
+    const ref = this.dialog.open(
+      EditTransactionDialogComponent,
+      this.responsiveDialogConfig({ transaction: txn, categories: this.categories() })
+    );
 
     ref.afterClosed().subscribe((result) => {
       if (!result) return;
@@ -236,7 +315,8 @@ export class DashboardComponent implements OnInit {
 
   onDeleteTransaction(txn: Transaction): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
-      width: '360px',
+      width: 'min(92vw, 380px)',
+      maxWidth: '380px',
       data: {
         title: 'Delete Transaction',
         message: `Delete this ${txn.type.toLowerCase()} of ₹${txn.amount}?`
@@ -269,7 +349,7 @@ export class DashboardComponent implements OnInit {
   }
 
   openAddAccount(): void {
-    const ref = this.dialog.open(AccountDialogComponent, { width: '400px', data: { mode: 'create' } });
+    const ref = this.dialog.open(AccountDialogComponent, this.responsiveDialogConfig({ mode: 'create' as const }));
     ref.afterClosed().subscribe((result) => {
       if (!result) return;
       this.accountService.createAccount(result).subscribe({
@@ -283,10 +363,10 @@ export class DashboardComponent implements OnInit {
   }
 
   openRenameAccount(acc: Account): void {
-    const ref = this.dialog.open(AccountDialogComponent, {
-      width: '400px',
-      data: { mode: 'rename', initialName: acc.name }
-    });
+    const ref = this.dialog.open(
+      AccountDialogComponent,
+      this.responsiveDialogConfig({ mode: 'rename' as const, initialName: acc.name })
+    );
     ref.afterClosed().subscribe((result) => {
       if (!result) return;
       this.accountService.renameAccount(acc.id, result.name).subscribe({
@@ -301,7 +381,8 @@ export class DashboardComponent implements OnInit {
 
   confirmDeleteAccount(acc: Account): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
-      width: '380px',
+      width: 'min(92vw, 380px)',
+      maxWidth: '380px',
       data: {
         title: 'Delete Account',
         message: `Delete "${acc.name}" and ALL of its transactions? This cannot be undone.`
@@ -320,10 +401,10 @@ export class DashboardComponent implements OnInit {
     const accountId = this.selectedAccountId();
     if (!accountId) return;
 
-    const ref = this.dialog.open(BudgetDialogComponent, {
-      width: '400px',
-      data: { month: this.selectedMonth(), categories: this.categories(), existing }
-    });
+    const ref = this.dialog.open(
+      BudgetDialogComponent,
+      this.responsiveDialogConfig({ month: this.selectedMonth(), categories: this.categories(), existing })
+    );
 
     ref.afterClosed().subscribe((result) => {
       if (!result) return;
@@ -339,10 +420,11 @@ export class DashboardComponent implements OnInit {
 
   onDeleteBudget(budget: Budget): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
-      width: '360px',
+      width: 'min(92vw, 380px)',
+      maxWidth: '380px',
       data: {
         title: 'Delete Budget',
-        message: `Remove ${budget.categoryName} budget for ${budget.month}?`
+        message: `Remove ${budget.categoryName} budget for ${formatYearMonth(budget.month)}?`
       }
     });
     ref.afterClosed().subscribe((confirmed) => {
@@ -356,15 +438,74 @@ export class DashboardComponent implements OnInit {
   }
 
   openCategoryDialog(): void {
-    const ref = this.dialog.open(CategoryDialogComponent, {
-      width: '420px',
-      data: this.categories()
-    });
+    const ref = this.dialog.open(CategoryDialogComponent, this.responsiveDialogConfig(this.categories()));
     ref.afterClosed().subscribe((changed) => {
       if (!changed) return;
       this.txnService.listCategories().subscribe((cats) => this.categories.set(cats));
       const id = this.selectedAccountId();
       if (id) this.loadAccountData(id);
+    });
+  }
+
+  openTransferDialog(): void {
+    const id = this.selectedAccountId();
+    if (!id || this.accounts().length < 2) return;
+
+    const ref = this.dialog.open(
+      TransferDialogComponent,
+      this.responsiveDialogConfig({ accounts: this.accounts(), selectedAccountId: id })
+    );
+    ref.afterClosed().subscribe((result) => {
+      if (!result) return;
+      this.txnService.createTransfer(result).subscribe({
+        next: () => {
+          this.snackBar.open('Transfer completed', 'OK', { duration: 2500 });
+          this.onTransactionSaved();
+        },
+        error: (err) => this.snackBar.open(err.error?.message || 'Transfer failed', 'Dismiss', { duration: 4000 })
+      });
+    });
+  }
+
+  openRecurringDialog(): void {
+    const id = this.selectedAccountId();
+    if (!id) return;
+
+    const ref = this.dialog.open(
+      RecurringDialogComponent,
+      this.responsiveDialogConfig({ accounts: this.accounts(), categories: this.categories(), selectedAccountId: id })
+    );
+    ref.afterClosed().subscribe((result) => {
+      if (!result) return;
+      this.recurringService.create(result).subscribe({
+        next: () => {
+          this.snackBar.open('Recurring rule added', 'OK', { duration: 2500 });
+          this.recurringService.list().subscribe((rules) => this.recurringRules.set(rules));
+          this.onTransactionSaved();
+        },
+        error: (err) => this.snackBar.open(err.error?.message || 'Failed to add rule', 'Dismiss', { duration: 4000 })
+      });
+    });
+  }
+
+  onToggleRecurring(rule: RecurringTransaction): void {
+    this.recurringService.toggle(rule.id).subscribe(() => {
+      this.recurringService.list().subscribe((rules) => this.recurringRules.set(rules));
+    });
+  }
+
+  onDeleteRecurring(rule: RecurringTransaction): void {
+    const ref = this.dialog.open(ConfirmDialogComponent, {
+      width: 'min(92vw, 380px)',
+      maxWidth: '380px',
+      data: { title: 'Delete Recurring Rule', message: `Stop and delete "${rule.note || rule.categoryName || 'this rule'}"?` }
+    });
+    ref.afterClosed().subscribe((confirmed) => {
+      if (!confirmed) return;
+      this.recurringService.delete(rule.id).subscribe(() => {
+        this.snackBar.open('Recurring rule deleted', 'OK', { duration: 2500 });
+        this.recurringService.list().subscribe((rules) => this.recurringRules.set(rules));
+      });
     });
   }
 }

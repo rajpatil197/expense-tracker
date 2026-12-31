@@ -15,7 +15,7 @@
     @if (data.mode === 'create') {
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Opening Balance (₹, optional)</mat-label>
-        <input matInput type="number" step="0.01" formControlName="openingBalance" />
+        <input matInput type="number" inputmode="decimal" step="0.01" formControlName="openingBalance" />
         @if (form.controls.openingBalance.hasError('min')) {
           <mat-error>Cannot be negative</mat-error>
         } @else if (form.controls.openingBalance.hasError('pattern')) {

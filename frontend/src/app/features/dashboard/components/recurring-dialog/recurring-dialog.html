@@ -1,0 +1,77 @@
+<h2 mat-dialog-title>Add Recurring Transaction</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" id="recurring-form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Account</mat-label>
+      <mat-select formControlName="accountId">
+        @for (acc of data.accounts; track acc.id) {
+          <mat-option [value]="acc.id">{{ acc.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Type</mat-label>
+      <mat-select formControlName="type" (selectionChange)="onTypeChange($event.value)">
+        <mat-option value="DEBIT">Expense (Debit)</mat-option>
+        <mat-option value="CREDIT">Income (Credit)</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    @if (form.controls.type.value === 'DEBIT') {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (cat of data.categories; track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.categoryId.hasError('required')) {
+          <mat-error>Category is required</mat-error>
+        }
+      </mat-form-field>
+    }
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Amount (₹)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.01" formControlName="amount" />
+      @if (form.controls.amount.hasError('required')) {
+        <mat-error>Amount is required</mat-error>
+      } @else if (form.controls.amount.hasError('min')) {
+        <mat-error>Must be greater than 0</mat-error>
+      } @else if (form.controls.amount.hasError('pattern')) {
+        <mat-error>Max 2 decimal places</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Frequency</mat-label>
+      <mat-select formControlName="frequency">
+        @for (f of frequencies; track f) {
+          <mat-option [value]="f">{{ f }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Start / Next Run Date</mat-label>
+      <input matInput type="date" formControlName="nextRunDate" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>End Date (optional)</mat-label>
+      <input matInput type="date" formControlName="endDate" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Note (optional)</mat-label>
+      <input matInput formControlName="note" maxlength="200" placeholder="e.g. House Rent / Netflix" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" type="submit" form="recurring-form">Save</button>
+</mat-dialog-actions>

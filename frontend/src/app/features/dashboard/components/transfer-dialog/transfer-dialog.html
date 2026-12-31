@@ -1,0 +1,56 @@
+<h2 mat-dialog-title>Transfer Between Accounts</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" id="transfer-form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>From Account</mat-label>
+      <mat-select formControlName="fromAccountId">
+        @for (acc of data.accounts; track acc.id) {
+          <mat-option [value]="acc.id">{{ acc.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>To Account</mat-label>
+      <mat-select formControlName="toAccountId">
+        @for (acc of data.accounts; track acc.id) {
+          <mat-option [value]="acc.id" [disabled]="acc.id === form.controls.fromAccountId.value">
+            {{ acc.name }}
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (sameAccountSelected) {
+      <p class="same-account-err">Source and destination accounts must be different.</p>
+    }
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Amount (₹)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.01" formControlName="amount" />
+      @if (form.controls.amount.hasError('required')) {
+        <mat-error>Amount is required</mat-error>
+      } @else if (form.controls.amount.hasError('min')) {
+        <mat-error>Must be greater than 0</mat-error>
+      } @else if (form.controls.amount.hasError('pattern')) {
+        <mat-error>Max 2 decimal places</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Date</mat-label>
+      <input matInput type="date" [max]="maxDate" formControlName="date" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Note (optional)</mat-label>
+      <input matInput formControlName="note" maxlength="200" placeholder="e.g. Monthly savings" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" type="submit" form="transfer-form">Transfer</button>
+</mat-dialog-actions>

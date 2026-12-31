@@ -1,30 +1,95 @@
 <div class="tabs-bar">
-  <div class="chips-scroll">
+  <div class="chips-scroll" role="group" aria-label="Bank accounts">
     @for (acc of accounts(); track acc.id) {
       <button
         type="button"
         class="account-chip"
         [class.active]="acc.id === selectedId()"
+        [attr.aria-pressed]="acc.id === selectedId()"
         (click)="selectAccount.emit(acc.id)">
         <span>{{ acc.name }}</span>
       </button>
     }
   </div>
 
-  <div class="account-actions">
-    @if (selectedId()) {
-      @for (acc of accounts(); track acc.id) {
-        @if (acc.id === selectedId()) {
-          <button mat-icon-button title="Rename account" (click)="renameAccount.emit(acc)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" title="Delete account" (click)="deleteAccount.emit(acc)">
-            <mat-icon>delete</mat-icon>
-          </button>
-        }
+  <!-- Phone: all account actions inside "⋯" menu -->
+  <div class="mobile-account-menu">
+    <button
+      mat-icon-button
+      type="button"
+      class="subtle-icon-btn"
+      [matMenuTriggerFor]="mobileAccountMenu"
+      aria-label="Account actions">
+      <mat-icon>more_horiz</mat-icon>
+    </button>
+
+    <mat-menu #mobileAccountMenu="matMenu">
+      <button mat-menu-item type="button" (click)="addAccount.emit()">
+        <mat-icon>add</mat-icon>
+        <span>Add account</span>
+      </button>
+      <button
+        mat-menu-item
+        type="button"
+        [disabled]="accounts().length < 2"
+        (click)="transfer.emit()">
+        <mat-icon>swap_horiz</mat-icon>
+        <span>Transfer between accounts</span>
+      </button>
+      @if (selectedAccount(); as acc) {
+        <button mat-menu-item type="button" (click)="renameAccount.emit(acc)">
+          <mat-icon>edit</mat-icon>
+          <span>Rename account</span>
+        </button>
+        <button mat-menu-item type="button" class="danger-menu-item" (click)="deleteAccount.emit(acc)">
+          <mat-icon>delete</mat-icon>
+          <span>Delete account</span>
+        </button>
       }
+    </mat-menu>
+  </div>
+
+  <!-- Tablet & Desktop: chips left, actions right -->
+  <div class="desktop-account-actions">
+    @if (selectedAccount(); as acc) {
+      <button
+        mat-icon-button
+        type="button"
+        class="subtle-icon-btn"
+        [matMenuTriggerFor]="desktopAccountMenu"
+        matTooltip="Account options"
+        aria-label="Account options">
+        <mat-icon>more_horiz</mat-icon>
+      </button>
+
+      <mat-menu #desktopAccountMenu="matMenu">
+        <button mat-menu-item type="button" (click)="renameAccount.emit(acc)">
+          <mat-icon>edit</mat-icon>
+          <span>Rename account</span>
+        </button>
+        <button mat-menu-item type="button" class="danger-menu-item" (click)="deleteAccount.emit(acc)">
+          <mat-icon>delete</mat-icon>
+          <span>Delete account</span>
+        </button>
+      </mat-menu>
     }
-    <button mat-stroked-button color="primary" (click)="addAccount.emit()">
+
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="accounts().length < 2"
+      [matTooltip]="accounts().length < 2 ? 'Add at least 2 accounts to transfer' : 'Transfer between accounts'"
+      aria-label="Transfer between accounts"
+      (click)="transfer.emit()">
+      <mat-icon>swap_horiz</mat-icon> Transfer
+    </button>
+
+    <button
+      mat-flat-button
+      type="button"
+      class="primary-action-btn"
+      aria-label="Add bank account"
+      (click)="addAccount.emit()">
       <mat-icon>add</mat-icon> Add account
     </button>
   </div>
