@@ -14,5 +14,6 @@ public record TransactionResponse(
         String categoryName,
         String note,
         LocalDate date,
-        Instant createdAt
+        Instant createdAt,
+        boolean transfer
 ) {}

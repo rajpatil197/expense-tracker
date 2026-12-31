@@ -31,7 +31,14 @@
         <mat-label>Password</mat-label>
         <input matInput [type]="hidePassword() ? 'password' : 'text'" formControlName="password" />
         <mat-icon matPrefix>lock_outline</mat-icon>
-        <button mat-icon-button matSuffix type="button" (click)="hidePassword.set(!hidePassword())">
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          class="subtle-icon-btn"
+          [matTooltip]="hidePassword() ? 'Show password' : 'Hide password'"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          (click)="hidePassword.set(!hidePassword())">
           <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
         </button>
         @if (form.controls.password.hasError('required')) {

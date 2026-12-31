@@ -1,17 +1,19 @@
 <mat-card class="budget-card">
   <div class="budget-header">
     <div>
-      <h3>Monthly Budgets ({{ month() }})</h3>
+      <h3>Monthly Budgets ({{ month() | formatMonth }})</h3>
       <p class="subtitle">Track category limits against this month's expenses</p>
     </div>
-    <button mat-stroked-button color="primary" (click)="addBudget.emit()">
+    <button mat-flat-button type="button" class="primary-action-btn" (click)="addBudget.emit()">
       <mat-icon>add</mat-icon> Set Budget
     </button>
   </div>
 
   @if (budgets().length === 0) {
-    <div class="empty-budgets">
-      No budgets set for {{ month() }}. Click <strong>Set Budget</strong> to add a limit.
+    <div class="empty-state-box">
+      <mat-icon class="empty-icon">savings</mat-icon>
+      <p class="empty-title">No budgets set for {{ month() | formatMonth }}</p>
+      <p class="empty-desc">Set monthly spending limits per category to stay on track.</p>
     </div>
   } @else {
     <div class="budget-list">
@@ -20,36 +22,60 @@
           <div class="budget-top">
             <div class="budget-title">
               <strong>{{ b.categoryName }}</strong>
-              <span
-                class="status-pill"
-                [class.green]="b.status === 'ON_TRACK'"
-                [class.orange]="b.status === 'WARNING'"
-                [class.red]="b.status === 'EXCEEDED'">
-                {{ statusLabel(b.status) }} ({{ b.percentage }}%)
+              <span class="status-pill" [class]="tierClass(b.percentage)">
+                <mat-icon class="pill-icon">{{ statusIcon(b.percentage) }}</mat-icon>
+                <span>{{ statusLabel(b.percentage) }} · {{ b.percentage }}%</span>
               </span>
             </div>
 
-            <div class="budget-right">
-              <span class="tabular-nums amounts">
-                {{ b.spentAmount | inr }} / {{ b.budgetAmount | inr }}
+            <div class="budget-numbers tabular-nums">
+              <span class="amounts">{{ b.spentAmount | inr }} / {{ b.budgetAmount | inr }}</span>
+              <span class="remaining-text" [class]="tierClass(b.percentage)">
+                @if (b.remainingAmount >= 0) {
+                  {{ b.remainingAmount | inr }} left
+                } @else {
+                  {{ absAmount(b.remainingAmount) | inr }} over
+                }
               </span>
-              <button mat-icon-button title="Edit budget" (click)="editBudget.emit(b)">
+            </div>
+
+            <div class="budget-actions">
+              <button
+                mat-icon-button
+                type="button"
+                class="subtle-icon-btn"
+                matTooltip="Edit budget"
+                [attr.aria-label]="'Edit ' + b.categoryName + ' budget'"
+                (click)="editBudget.emit(b)">
                 <mat-icon>edit</mat-icon>
               </button>
-              <button mat-icon-button color="warn" title="Delete budget" (click)="deleteBudget.emit(b)">
+              <button
+                mat-icon-button
+                type="button"
+                class="subtle-icon-btn danger"
+                matTooltip="Delete budget"
+                [attr.aria-label]="'Delete ' + b.categoryName + ' budget'"
+                (click)="deleteBudget.emit(b)">
                 <mat-icon>delete</mat-icon>
               </button>
             </div>
           </div>
 
-          <div class="progress-track">
+          <div class="progress-row">
             <div
-              class="progress-fill"
-              [class.green]="b.status === 'ON_TRACK'"
-              [class.orange]="b.status === 'WARNING'"
-              [class.red]="b.status === 'EXCEEDED'"
-              [style.width.%]="barWidth(b.percentage)">
+              class="progress-track"
+              role="progressbar"
+              [attr.aria-valuenow]="b.percentage"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="b.categoryName + ' budget usage ' + b.percentage + '%'">
+              <div
+                class="progress-fill"
+                [class]="tierClass(b.percentage)"
+                [style.width.%]="barWidth(b.percentage)">
+              </div>
             </div>
+            <span class="progress-pct tabular-nums">{{ b.percentage }}%</span>
           </div>
         </div>
       }

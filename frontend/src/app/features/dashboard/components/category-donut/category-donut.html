@@ -1,23 +1,49 @@
 <mat-card class="donut-card">
   <div class="donut-header">
-    <h3>Spending by Category ({{ data()?.month }})</h3>
-    @if (data(); as d) {
-      <span class="total-chip tabular-nums">Total: {{ d.totalSpent | inr }}</span>
-    }
+    <h3>Spending by Category @if (data()?.month; as m) { ({{ m | formatMonth }}) }</h3>
   </div>
 
-  @if (data()?.categories?.length) {
-    <div class="donut-container">
-      <canvas
-        baseChart
-        type="doughnut"
-        [data]="chartData()"
-        [options]="chartOptions">
-      </canvas>
-    </div>
+  @if (data(); as d) {
+    @if (d.categories.length) {
+      <div class="donut-body">
+        <div class="donut-canvas-wrap">
+          <canvas
+            baseChart
+            type="doughnut"
+            [data]="chartData()"
+            [options]="chartOptions">
+          </canvas>
+          <div class="donut-center" aria-hidden="true">
+            <span class="center-label">Total</span>
+            <strong class="center-value tabular-nums">{{ d.totalSpent | inr }}</strong>
+          </div>
+        </div>
+
+        <ul class="donut-legend" aria-label="Spending by category breakdown">
+          @for (slice of d.categories; track slice.categoryId; let i = $index) {
+            <li class="legend-item">
+              <span class="legend-left">
+                <span class="legend-swatch" [style.background-color]="colorForIndex(i)"></span>
+                <span class="legend-name">{{ slice.categoryName }}</span>
+              </span>
+              <span class="legend-right tabular-nums">
+                <span class="legend-amt">{{ slice.amount | inr }}</span>
+                <span class="legend-pct">{{ slice.percentage }}%</span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <div class="empty-state-box empty-donut">
+        <mat-icon class="empty-icon">donut_large</mat-icon>
+        <p class="empty-desc">No expenses recorded for this month — add an expense to see your breakdown.</p>
+      </div>
+    }
   } @else {
-    <div class="empty-donut">
-      No expenses recorded for this month.
+    <div class="empty-state-box empty-donut">
+      <mat-icon class="empty-icon">donut_large</mat-icon>
+      <p class="empty-desc">No expenses recorded for this month — add an expense to see your breakdown.</p>
     </div>
   }
 </mat-card>

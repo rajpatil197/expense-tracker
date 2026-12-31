@@ -2,16 +2,74 @@
   <div class="toolbar-inner">
     <span class="app-title">Expense Tracker</span>
     <span class="spacer"></span>
-    <span class="user-name">{{ auth.currentUser()?.name }}</span>
-    <button mat-icon-button class="toolbar-icon-btn" title="Toggle dark mode" (click)="toggleDarkMode()">
-      <mat-icon>{{ darkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+
+    <!-- Tablet & Desktop header actions -->
+    <div class="desktop-header-actions">
+      @if (auth.currentUser()?.name; as userName) {
+        <span class="user-name">{{ userName }}</span>
+      }
+
+      <button
+        mat-icon-button
+        type="button"
+        class="toolbar-icon-btn"
+        [matTooltip]="darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+        [attr.aria-label]="darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+        (click)="toggleDarkMode()">
+        <mat-icon>{{ darkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="header-btn"
+        aria-label="Manage categories"
+        (click)="openCategoryDialog()">
+        <mat-icon>category</mat-icon>
+        <span>Categories</span>
+      </button>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="header-btn logout-btn"
+        aria-label="Logout"
+        (click)="auth.logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Logout</span>
+      </button>
+    </div>
+
+    <!-- Phone header overflow menu -->
+    <button
+      mat-icon-button
+      type="button"
+      class="toolbar-icon-btn mobile-header-menu-btn"
+      [matMenuTriggerFor]="headerMenu"
+      aria-label="Open navigation menu">
+      <mat-icon>more_horiz</mat-icon>
     </button>
-    <button mat-stroked-button class="logout-btn" (click)="openCategoryDialog()">
-     <mat-icon>category</mat-icon> Categories
-    </button>
-    <button mat-stroked-button class="logout-btn" (click)="auth.logout()">
-      <mat-icon>logout</mat-icon> Logout
-    </button>
+
+    <mat-menu #headerMenu="matMenu">
+      @if (auth.currentUser()?.name; as userName) {
+        <div class="menu-user-header" disabled>
+          <mat-icon>person</mat-icon>
+          <span>{{ userName }}</span>
+        </div>
+      }
+      <button mat-menu-item type="button" (click)="openCategoryDialog()">
+        <mat-icon>category</mat-icon>
+        <span>Categories</span>
+      </button>
+      <button mat-menu-item type="button" (click)="toggleDarkMode()">
+        <mat-icon>{{ darkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+        <span>{{ darkMode() ? 'Light mode' : 'Dark mode' }}</span>
+      </button>
+      <button mat-menu-item type="button" class="menu-logout-item" (click)="auth.logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Logout</span>
+      </button>
+    </mat-menu>
   </div>
 </mat-toolbar>
 
@@ -23,53 +81,146 @@
     (selectAccount)="onSelectAccount($event)"
     (addAccount)="openAddAccount()"
     (renameAccount)="openRenameAccount($event)"
-    (deleteAccount)="confirmDeleteAccount($event)" />
+    (deleteAccount)="confirmDeleteAccount($event)"
+    (transfer)="openTransferDialog()" />
 
   @if (selectedAccountId(); as accId) {
     <app-balance-card class="no-print" [summary]="summary()" />
 
-    <app-transaction-forms
-      class="no-print"
-      [accountId]="accId"
-      [categories]="categories()"
-      (transactionSaved)="onTransactionSaved()" />
+    <!-- Tablet & Desktop Tabs -->
+    <nav class="dashboard-tabs no-print" role="tablist" aria-label="Dashboard sections">
+      @for (tab of dashboardTabs; track tab.id; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="dashboard-tab"
+          [id]="'tab-' + tab.id"
+          [attr.aria-selected]="activeTab() === tab.id"
+          [attr.aria-controls]="'panel-' + tab.id"
+          [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+          [class.active]="activeTab() === tab.id"
+          (click)="setActiveTab(tab.id)"
+          (keydown)="onTabKeydown($event, i)">
+          <mat-icon>{{ tab.icon }}</mat-icon>
+          <span>{{ tab.label }}</span>
+          @if (tab.id === 'budgets' && budgets().length > 0) {
+            <span class="tab-count">{{ budgets().length }}</span>
+          } @else if (tab.id === 'recurring' && recurringRules().length > 0) {
+            <span class="tab-count">{{ recurringRules().length }}</span>
+          }
+        </button>
+      }
+    </nav>
 
-    <div class="charts-grid no-print">
-      <app-expense-chart [points]="chartPoints()" />
-      <app-category-donut [data]="categoryChart()" />
-    </div>
+    @if (activeTab() === 'overview') {
+      <section
+        id="panel-overview"
+        role="tabpanel"
+        aria-labelledby="tab-overview"
+        class="tab-panel no-print">
+        <app-transaction-forms
+          [accountId]="accId"
+          [categories]="categories()"
+          (transactionSaved)="onTransactionSaved()" />
 
-    <app-budget-panel
-      class="no-print"
-      [budgets]="budgets()"
-      [month]="selectedMonth()"
-      (addBudget)="openBudgetDialog()"
-      (editBudget)="openBudgetDialog($event)"
-      (deleteBudget)="onDeleteBudget($event)" />
+        <div class="charts-grid">
+          <app-expense-chart [points]="chartPoints()" [darkMode]="darkMode()" />
+          <app-category-donut [data]="categoryChart()" [darkMode]="darkMode()" />
+        </div>
+      </section>
+    }
 
-    <app-transaction-list
-  [accountName]="summary()?.accountName || ''"
-  [categories]="categories()"
-  [selectedCategoryId]="selectedCategoryId()"
-  [searchQuery]="searchQuery()"
-  [selectedMonth]="selectedMonth()"
-  [showAllMonths]="showAllMonths()"
-  [filterType]="filterType()"
-  [pageData]="pageData()"
-  [totals]="totals()"
-  (monthChange)="onMonthChange($event)"
-  (showAllMonthsChange)="onShowAllMonthsChange($event)"
-  (filterChange)="onFilterChange($event)"
-  (categoryFilterChange)="onCategoryFilterChange($event)"
-  (searchChange)="onSearchChange($event)"
-  (pageChange)="onPageChange($event)"
-  (editTransaction)="onEditTransaction($event)"
-  (deleteTransaction)="onDeleteTransaction($event)"
-  (exportCsv)="onExportCsv()"
-  (printHistory)="onPrintHistory()" />
+    @if (activeTab() === 'transactions') {
+      <section
+        id="panel-transactions"
+        role="tabpanel"
+        aria-labelledby="tab-transactions"
+        class="tab-panel">
+        <app-transaction-list
+          [accountName]="summary()?.accountName || ''"
+          [categories]="categories()"
+          [selectedCategoryId]="selectedCategoryId()"
+          [searchQuery]="searchQuery()"
+          [selectedMonth]="selectedMonth()"
+          [showAllMonths]="showAllMonths()"
+          [filterType]="filterType()"
+          [pageData]="pageData()"
+          [totals]="totals()"
+          (monthChange)="onMonthChange($event)"
+          (showAllMonthsChange)="onShowAllMonthsChange($event)"
+          (filterChange)="onFilterChange($event)"
+          (categoryFilterChange)="onCategoryFilterChange($event)"
+          (searchChange)="onSearchChange($event)"
+          (pageChange)="onPageChange($event)"
+          (editTransaction)="onEditTransaction($event)"
+          (deleteTransaction)="onDeleteTransaction($event)"
+          (exportCsv)="onExportCsv()"
+          (printHistory)="onPrintHistory()" />
+      </section>
+    }
+
+    @if (activeTab() === 'budgets') {
+      <section
+        id="panel-budgets"
+        role="tabpanel"
+        aria-labelledby="tab-budgets"
+        class="tab-panel no-print">
+        <app-budget-panel
+          [budgets]="budgets()"
+          [month]="selectedMonth()"
+          (addBudget)="openBudgetDialog()"
+          (editBudget)="openBudgetDialog($event)"
+          (deleteBudget)="onDeleteBudget($event)" />
+      </section>
+    }
+
+    @if (activeTab() === 'recurring') {
+      <section
+        id="panel-recurring"
+        role="tabpanel"
+        aria-labelledby="tab-recurring"
+        class="tab-panel no-print">
+        <app-recurring-panel
+          [rules]="recurringRules()"
+          (addRule)="openRecurringDialog()"
+          (toggleRule)="onToggleRecurring($event)"
+          (deleteRule)="onDeleteRecurring($event)" />
+      </section>
+    }
   } @else {
-    <div class="empty-state">
-      <p>No bank accounts yet. Click <strong>Add account</strong> to get started.</p>
+    <div class="empty-state-box empty-accounts-card">
+      <mat-icon class="empty-icon">account_balance</mat-icon>
+      <p class="empty-title">No bank accounts yet</p>
+      <p class="empty-desc">Add a bank account to start tracking your balance, budgets, and expenses.</p>
+      <button mat-flat-button color="primary" type="button" (click)="openAddAccount()">
+        <mat-icon>add</mat-icon> Add account
+      </button>
     </div>
   }
 </main>
+
+<!-- Phone Bottom Navigation Bar -->
+@if (selectedAccountId()) {
+  <nav class="bottom-nav no-print" role="tablist" aria-label="Mobile navigation">
+    @for (tab of dashboardTabs; track tab.id; let i = $index) {
+      <button
+        type="button"
+        role="tab"
+        class="bottom-nav-item"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [class.active]="activeTab() === tab.id"
+        (click)="setActiveTab(tab.id)"
+        (keydown)="onTabKeydown($event, i)">
+        <span class="bottom-icon-wrap">
+          <mat-icon>{{ tab.icon }}</mat-icon>
+          @if (tab.id === 'budgets' && budgets().length > 0) {
+            <span class="bottom-badge">{{ budgets().length }}</span>
+          } @else if (tab.id === 'recurring' && recurringRules().length > 0) {
+            <span class="bottom-badge">{{ recurringRules().length }}</span>
+          }
+        </span>
+        <span class="bottom-label">{{ tab.mobileLabel }}</span>
+      </button>
+    }
+  </nav>
+}

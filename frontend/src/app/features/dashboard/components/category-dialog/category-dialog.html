@@ -22,7 +22,13 @@
       <div class="cat-row">
         <span>{{ cat.name }}</span>
         @if (cat.custom) {
-          <button mat-icon-button color="warn" title="Delete custom category" (click)="deleteCategory(cat)">
+          <button
+            mat-icon-button
+            type="button"
+            class="subtle-icon-btn danger"
+            matTooltip="Delete custom category"
+            [attr.aria-label]="'Delete category ' + cat.name"
+            (click)="deleteCategory(cat)">
             <mat-icon>delete</mat-icon>
           </button>
         } @else {
